@@ -211,3 +211,20 @@ export type Account = typeof accounts.$inferSelect;
 export type Repository = typeof repositories.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
 export type Plan = (typeof planEnum.enumValues)[number];
+
+/**
+ * What the platform owner looked at or did (src/lib/owner.ts). Append-only: the app never
+ * updates or deletes rows here.
+ */
+export const ownerAuditEvents = pgTable(
+  "owner_audit_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id").notNull(),
+    action: text("action").notNull(),
+    subject: text("subject").notNull(),
+    accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("owner_audit_events_occurred_idx").on(t.occurredAt)],
+);
