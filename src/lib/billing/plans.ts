@@ -54,36 +54,13 @@ export const PLANS: Record<Plan, PlanDefinition> = {
   },
 };
 
-export const SELF_HOSTED_PLAN: PlanDefinition = {
-  id: "team",
-  name: "Self-hosted",
-  priceMonthly: 0,
-  reviewsPerMonth: Number.POSITIVE_INFINITY,
-  maxFilesPerReview: 300,
-  tagline: "Billing disabled.",
-  features: [],
-};
-
-const ACTIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
-const RANK: Record<Plan, number> = { free: 0, pro: 1, team: 2 };
-
 /**
- * The plan an account is entitled to right now, accounting for lapsed subscriptions.
- * `orgPlan` is the plan of the NEXORA organisation the account is linked to, already
- * resolved by Core; the higher of the two applies, so linking never takes away a plan
- * the account pays for itself.
+ * The plan an account is entitled to right now. Every plan is bought in the NEXORA Console (NEXORA
+ * ADR-0021): `orgPlan` is the plan of the NEXORA organisation the account is linked to, as Core last
+ * said. An account that is not linked, or an install without NEXORA, is on Free.
  */
-export function effectivePlan(
-  account: { plan: Plan; subscriptionStatus: string | null },
-  billing: boolean,
-  orgPlan: Plan | null = null,
-): PlanDefinition {
-  if (!billing) return SELF_HOSTED_PLAN;
-  const own =
-    account.plan !== "free" && account.subscriptionStatus && ACTIVE_STATUSES.has(account.subscriptionStatus)
-      ? account.plan
-      : "free";
-  return PLANS[orgPlan && RANK[orgPlan] > RANK[own] ? orgPlan : own];
+export function effectivePlan(orgPlan: Plan | null): PlanDefinition {
+  return PLANS[orgPlan ?? "free"];
 }
 
 /** Quotas reset on the first day of each calendar month (UTC). */

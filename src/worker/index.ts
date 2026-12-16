@@ -1,10 +1,13 @@
 import { closeDb } from "@/db";
 import { env, github } from "@/lib/env";
 import { getBoss, REVIEW_QUEUE, stopQueue, type ReviewJob } from "@/lib/queue";
+import { nexora } from "@/lib/env";
+import { pullOrgPlans } from "@/lib/nexora/pull";
 import { runMaintenance } from "./maintenance";
 import { processReviewJob } from "./process";
 
 const MAINTENANCE_QUEUE = "maintenance";
+const PLAN_PULL_QUEUE = "nexora-plan-pull";
 
 async function main() {
   const { WORKER_CONCURRENCY, ANTHROPIC_API_KEY } = env();
@@ -40,6 +43,20 @@ async function main() {
     await runMaintenance();
     console.log("[worker] maintenance complete");
   });
+
+  // Billing lives in NEXORA Core: pull every organisation's plan hourly so a missed push heals.
+  if (nexora()) {
+    await boss.createQueue(PLAN_PULL_QUEUE);
+    await boss.schedule(PLAN_PULL_QUEUE, "23 * * * *");
+    await boss.work(PLAN_PULL_QUEUE, async () => {
+      try {
+        const result = await pullOrgPlans();
+        console.log(`[worker] NEXORA plans pulled: ${result?.applied ?? 0} applied, ${result?.freed ?? 0} freed`);
+      } catch (error) {
+        console.error("[worker] NEXORA plan pull failed", error instanceof Error ? error.message : error);
+      }
+    });
+  }
 
   console.log(`[worker] listening on ${REVIEW_QUEUE} with concurrency ${WORKER_CONCURRENCY}`);
 

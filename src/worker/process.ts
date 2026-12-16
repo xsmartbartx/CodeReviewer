@@ -2,7 +2,7 @@ import { and, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, repositories, reviews } from "@/db/schema";
 import { effectivePlan, periodStart } from "@/lib/billing/plans";
-import { env, plansEnforced, requireGitHub } from "@/lib/env";
+import { env, requireGitHub } from "@/lib/env";
 import { repoPort } from "@/lib/github/app";
 import { linkedOrgPlan } from "@/lib/nexora/org-plans";
 import type { GitHubPort } from "@/lib/github/port";
@@ -15,13 +15,11 @@ import { lastReviewedSha, reviewsUsed } from "@/lib/usage";
 export type ProcessDeps = {
   portFor: (installationId: number, owner: string, repo: string) => Promise<GitHubPort>;
   model: () => ReviewModel;
-  billing: boolean;
 };
 
 export const defaultProcessDeps = (): ProcessDeps => ({
   portFor: repoPort,
   model: () => new ClaudeReviewModel(),
-  billing: plansEnforced(),
 });
 
 export type ProcessResult = { status: "ignored" | "quota" | "skipped" | "completed"; reviewId?: string };
@@ -39,7 +37,7 @@ export async function processReviewJob(
   }
 
   const github = await deps.portFor(job.installationId, job.owner, job.repo);
-  const plan = effectivePlan(account, deps.billing, await linkedOrgPlan(account));
+  const plan = effectivePlan(await linkedOrgPlan(account));
 
   if ((await reviewsUsed(account.id)) >= plan.reviewsPerMonth) {
     // Tell the PR once per period instead of on every push.

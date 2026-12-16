@@ -32,7 +32,6 @@ const { currentViewer, isOrgAdmin } = await import("@/lib/auth/viewer");
 const { accountsForViewer, viewerCanAccess, accountForViewer } = await import("@/lib/dashboard");
 const { unlinkNexora } = await import("@/app/dashboard/actions");
 const { POST: logout } = await import("@/app/api/auth/logout/route");
-const { POST: checkout } = await import("@/app/api/billing/checkout/route");
 
 const ORG = "org_2abcdefghijkl";
 const OTHER_ORG = "org_2zyxwvutsrqpo";
@@ -197,17 +196,6 @@ describe("managing a linked account", () => {
     await signInWithGitHub(42, [linked.id]);
     await expectRedirect(unlinkNexora(form(linked.id)));
     expect(await linkedOrg()).toBeNull();
-  });
-
-  it("only an organisation admin reaches CodeReviewer's own checkout", async () => {
-    const { linked } = await seed();
-    signInWithNexora("org:member");
-    const request = new Request("http://localhost:3000/api/billing/checkout", {
-      method: "POST",
-      headers: { origin: "http://localhost:3000" },
-      body: form(linked.id),
-    });
-    expect((await checkout(request)).status).toBe(403);
   });
 });
 
