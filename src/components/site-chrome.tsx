@@ -1,40 +1,11 @@
 import Link from "next/link";
 import { Logo } from "./logo";
-import { ButtonLink } from "./ui";
 
-export function SiteHeader() {
-  return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200/70 bg-white/80 backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-950/80">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-8">
-          <Logo />
-          <nav className="hidden gap-6 text-sm text-zinc-600 md:flex dark:text-zinc-400">
-            <Link href="/#features" className="hover:text-zinc-900 dark:hover:text-zinc-100">
-              Features
-            </Link>
-            <Link href="/pricing" className="hover:text-zinc-900 dark:hover:text-zinc-100">
-              Pricing
-            </Link>
-            <Link href="/docs" className="hover:text-zinc-900 dark:hover:text-zinc-100">
-              Docs
-            </Link>
-          </nav>
-        </div>
-        <div className="flex items-center gap-2">
-          <ButtonLink href="/login" variant="ghost" className="hidden sm:inline-flex">
-            Sign in
-          </ButtonLink>
-          <ButtonLink href="/login?next=/dashboard">Start free</ButtonLink>
-        </div>
-      </div>
-    </header>
-  );
-}
-
+// CodeReviewer's own links; the NEXORA footer under it carries the copyright and theme switch.
 export function SiteFooter() {
-  const year = new Date().getFullYear();
   return (
-    <footer className="border-t border-zinc-200 dark:border-zinc-800">
+    // A named region, not a <footer>: the NEXORA footer after it is the page's one contentinfo.
+    <section aria-label="About CodeReviewer" className="border-t border-zinc-200 dark:border-zinc-800">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 text-sm sm:px-6 md:grid-cols-4">
         <div className="md:col-span-2">
           <Logo />
@@ -88,9 +59,6 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-zinc-200 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
-        © {year} CodeReviewer
-      </div>
-    </footer>
+    </section>
   );
 }

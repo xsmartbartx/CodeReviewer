@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* dark: follows the NEXORA theme choice (data-nx-theme, set by /nexora-chrome/nexora-theme-system.js
+   from the shared nx-theme cookie, else the device). */
+@custom-variant dark (&:where([data-nx-theme="dark"], [data-nx-theme="dark"] *));
+
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
@@ -15,6 +19,14 @@
 
 :root {
   color-scheme: light dark;
+}
+
+:root[data-nx-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-nx-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
