@@ -7,3 +7,5 @@ examples
 *.md
 package-lock.json
 schema/codereviewer.schema.json
+
+public/nexora-chrome/
