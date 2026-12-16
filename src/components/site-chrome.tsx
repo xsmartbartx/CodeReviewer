@@ -4,7 +4,8 @@ import { Logo } from "./logo";
 // CodeReviewer's own links; the NEXORA footer under it carries the copyright and theme switch.
 export function SiteFooter() {
   return (
-    <footer className="border-t border-zinc-200 dark:border-zinc-800">
+    // A named region, not a <footer>: the NEXORA footer after it is the page's one contentinfo.
+    <section aria-label="About CodeReviewer" className="border-t border-zinc-200 dark:border-zinc-800">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 text-sm sm:px-6 md:grid-cols-4">
         <div className="md:col-span-2">
           <Logo />
@@ -58,6 +59,6 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
-    </footer>
+    </section>
   );
 }
