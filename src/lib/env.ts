@@ -40,6 +40,9 @@ const schema = z.object({
   NEXORA_ACCOUNT_URL: z.url().default("https://account.onenexora.com"),
   // "off" hides GitHub sign-in once everyone uses NEXORA sign-in. Linking still uses GitHub OAuth.
   GITHUB_SIGNIN: z.enum(["on", "off"]).default("on"),
+  // The platform owner: NEXORA (Clerk) user IDs, comma-separated, normally one; the same value as
+  // NEXORA Console's NEXORA_OWNER_USER_IDS. Empty = /dashboard/owner is off (404).
+  NEXORA_OWNER_USER_IDS: z.string().default(""),
 
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(3),
 });
