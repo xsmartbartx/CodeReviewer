@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FindingSummary, StatusBadge, timeAgo } from "@/components/review-ui";
 import { Badge, Button, ButtonLink, Card, EmptyState, Meter, PageHeader } from "@/components/ui";
 import { recentReviews, reposForAccount, requireAccount } from "@/lib/dashboard";
-import { plansEnforced, requireGitHub } from "@/lib/env";
+import { requireGitHub } from "@/lib/env";
 import { installUrl } from "@/lib/github/app";
 import { accountPlan } from "@/lib/nexora/org-plans";
 import { reviewsUsed } from "@/lib/usage";
@@ -54,7 +54,7 @@ export default async function AccountPage({ params }: Props) {
           <p className="mt-3 text-xs text-zinc-500">
             Resets on the 1st of each month (UTC). Skipped and failed reviews do not count.
           </p>
-          {plansEnforced() && plan.id !== "team" && (
+          {plan.id !== "team" && (
             <ButtonLink href={`/dashboard/${account.login}/billing`} className="mt-4 w-full">
               Upgrade
             </ButtonLink>

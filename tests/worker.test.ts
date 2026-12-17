@@ -60,7 +60,7 @@ beforeEach(async () => {
       },
     ],
   }));
-  deps = { portFor: async () => github, model: () => model, billing: true };
+  deps = { portFor: async () => github, model: () => model };
 });
 
 describe("processReviewJob", () => {
@@ -116,8 +116,9 @@ describe("processReviewJob", () => {
     expect(github.issueComments[0]?.body).toContain("/dashboard/acme/billing");
   });
 
-  it("does not limit self-hosted installs", async () => {
-    const used = Array.from({ length: 30 }, (_, i) => ({
+  it("holds an install without NEXORA to the Free plan (plans are sold only through NEXORA)", async () => {
+    delete process.env.NEXORA_SYNC_SECRET;
+    const used = Array.from({ length: PLANS.free.reviewsPerMonth }, (_, i) => ({
       accountId,
       repositoryId: repoId,
       prNumber: 100 + i,
@@ -125,7 +126,7 @@ describe("processReviewJob", () => {
       status: "completed" as const,
     }));
     await database.insert(reviews).values(used);
-    expect((await processReviewJob(job, { ...deps, billing: false })).status).toBe("completed");
+    expect((await processReviewJob(job, deps)).status).toBe("quota");
   });
 
   it("records skipped reviews without counting them", async () => {
@@ -158,10 +159,9 @@ describe("processReviewJob", () => {
 });
 
 describe("plans", () => {
-  it("falls back to free when a subscription lapses", () => {
-    expect(effectivePlan({ plan: "pro", subscriptionStatus: "active" }, true).id).toBe("pro");
-    expect(effectivePlan({ plan: "pro", subscriptionStatus: "canceled" }, true).id).toBe("free");
-    expect(effectivePlan({ plan: "free", subscriptionStatus: null }, false).reviewsPerMonth).toBe(Infinity);
+  it("is Free unless NEXORA says otherwise", () => {
+    expect(effectivePlan(null).id).toBe("free");
+    expect(effectivePlan("pro").reviewsPerMonth).toBe(PLANS.pro.reviewsPerMonth);
   });
 
   it("resets on the first of the month in UTC", () => {

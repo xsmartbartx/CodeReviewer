@@ -1,8 +1,8 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, lte, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { nexoraOrgPlans, type Account, type Plan } from "@/db/schema";
 import { effectivePlan, type PlanDefinition } from "@/lib/billing/plans";
-import { nexora, plansEnforced } from "@/lib/env";
+import { nexora } from "@/lib/env";
 
 /** Clerk organisation ids, as Core sends them. */
 export const ORG_ID = /^org_[A-Za-z0-9]{10,64}$/;
@@ -43,7 +43,32 @@ export async function linkedOrgPlan(account: Pick<Account, "nexoraOrgId">): Prom
   return row?.plan ?? null;
 }
 
-/** The account's effective plan: its own subscription or its organisation's, whichever is higher. */
-export async function accountPlan(account: Account, enforced = plansEnforced()): Promise<PlanDefinition> {
-  return effectivePlan(account, enforced, await linkedOrgPlan(account));
+/** The account's plan: its NEXORA organisation's, or Free when it is not linked. */
+export async function accountPlan(account: Pick<Account, "nexoraOrgId">): Promise<PlanDefinition> {
+  return effectivePlan(await linkedOrgPlan(account));
+}
+
+/**
+ * Core's full list as of `asOf`: every listed organisation gets its plan and every other one Core told
+ * us about drops to Free. An update pushed after `asOf` wins. Returns how many rows changed.
+ */
+export async function applyOrgPlanList(
+  plans: { orgId: string; plan: Plan }[],
+  asOf: Date,
+): Promise<{ applied: number; freed: number }> {
+  let applied = 0;
+  for (const { orgId, plan } of plans) if ((await applyOrgPlan(orgId, plan, asOf)) === "applied") applied++;
+  const listed = plans.map((p) => p.orgId);
+  const freed = await db()
+    .update(nexoraOrgPlans)
+    .set({ plan: "free", asOf, updatedAt: new Date() })
+    .where(
+      and(
+        ne(nexoraOrgPlans.plan, "free"),
+        lte(nexoraOrgPlans.asOf, asOf),
+        listed.length ? notInArray(nexoraOrgPlans.orgId, listed) : undefined,
+      ),
+    )
+    .returning({ orgId: nexoraOrgPlans.orgId });
+  return { applied, freed: freed.length };
 }
