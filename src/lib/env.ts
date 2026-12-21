@@ -21,7 +21,7 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: optional,
 
   ANTHROPIC_API_KEY: optional,
-  ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+  ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
 
   STRIPE_SECRET_KEY: optional,

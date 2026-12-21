@@ -11,8 +11,9 @@ export type PlanDefinition = {
 };
 
 /**
- * One place to tune pricing. Each review costs roughly $0.05-$0.25 in model usage
- * depending on diff size and model, so keep reviewsPerMonth x cost under the price.
+ * One place to tune pricing. On the default model (claude-sonnet-5-5, $2 / $10 per million
+ * input / output tokens) a typical review costs about $0.08 in model usage and one at the
+ * diff-size ceiling up to about $0.90, so keep reviewsPerMonth x cost well under the price.
  */
 export const PLANS: Record<Plan, PlanDefinition> = {
   free: {
