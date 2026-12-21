@@ -69,7 +69,7 @@ if (!apiKey) {
 
 const model = new ClaudeReviewModel({
   apiKey,
-  model: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
+  model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
   effort: (process.env.ANTHROPIC_EFFORT as "medium") || "medium",
 });
 const started = Date.now();
