@@ -49,7 +49,7 @@ Then generate a client secret and a private key. Put the PEM in `GITHUB_APP_PRIV
 
 Create a key in the [Claude Console](https://console.anthropic.com/) and set `ANTHROPIC_API_KEY`. Only the worker uses it.
 
-`ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) and `ANTHROPIC_EFFORT` (default `medium`) control quality and cost. On Claude Sonnet 5.5 a typical review costs about $0.08 and a review at the 400,000-character diff ceiling up to about $0.90; `claude-opus-5-5` costs twice as much per token. Compare quality on your own pull requests before switching models. Keep plan quotas in [`src/lib/billing/plans.ts`](../src/lib/billing/plans.ts) consistent with your per-review cost.
+`ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) and `ANTHROPIC_EFFORT` (default `medium`) control quality and cost. On Claude Sonnet 5.5 a typical review costs about $0.08. That is an estimate, not a cap: a diff at the 400,000-character limit can take up to seven batch calls plus a summary call, each allowed 16,000 output tokens, so one attempt costs at most about $1.55 if every call uses its full budget, and the queue retries a failed review up to twice. `claude-opus-5-5` costs twice as much per token. Compare quality on your own pull requests before switching models. Keep plan quotas in [`src/lib/billing/plans.ts`](../src/lib/billing/plans.ts) consistent with your per-review cost.
 
 ## 4. Set up Stripe (skip to self-host without billing)
 
