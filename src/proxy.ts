@@ -13,7 +13,8 @@ const withClerk = clerkMiddleware(
   () => {
     const config = clerk()!;
     return {
-      secretKey: config.secretKey,
+      // No secretKey here: Clerk reads CLERK_SECRET_KEY from the environment itself, and passing
+      // it as an option makes every request fail unless a CLERK_ENCRYPTION_KEY is set as well.
       publishableKey: config.publishableKey,
       signInUrl: `${config.accountUrl}/sign-in`,
       // Only tokens minted for this app's origin are accepted.
