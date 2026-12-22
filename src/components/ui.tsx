@@ -29,13 +29,13 @@ export function ButtonLink({
   return <Link className={`${base} ${variants[variant]} ${className}`} {...props} />;
 }
 
-export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
+export function Card({ className = "", ...props }: ComponentProps<"div">) {
+  // The padding has no specificity, so a table card can pass `p-0` and win.
   return (
     <div
-      className={`rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900 ${className}`}
-    >
-      {children}
-    </div>
+      className={`rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 [:where(&)]:p-6 ${className}`}
+      {...props}
+    />
   );
 }
 
@@ -100,8 +100,8 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
         {description && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{description}</p>}
       </div>
       {action}

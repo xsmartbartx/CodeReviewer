@@ -70,7 +70,7 @@ export default async function DashboardPage() {
           </ButtonLink>
         </EmptyState>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {rows.map(({ account, plan, used }) => (
             <Link key={account.id} href={`/dashboard/${account.login}`} className="group">
               <Card className="group-hover:border-brand-400 transition">
