@@ -49,7 +49,7 @@ Then generate a client secret and a private key. Put the PEM in `GITHUB_APP_PRIV
 
 Create a key in the [Claude Console](https://console.anthropic.com/) and set `ANTHROPIC_API_KEY`. Only the worker uses it.
 
-`ANTHROPIC_MODEL` (default `claude-opus-5-5`) and `ANTHROPIC_EFFORT` (default `medium`) control quality and cost. A typical review costs a few cents to a few tens of cents depending on diff size. Lower effort or a smaller model such as `claude-sonnet-5-5` reduces cost; compare quality on your own pull requests before switching. Keep plan quotas in [`src/lib/billing/plans.ts`](../src/lib/billing/plans.ts) consistent with your per-review cost.
+`ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) and `ANTHROPIC_EFFORT` (default `medium`) control quality and cost. On Claude Sonnet 5.5 a typical review costs about $0.08. That is an estimate, not a cap: a diff at the 400,000-character limit can take up to seven batch calls plus a summary call, each allowed 16,000 output tokens, so one attempt costs at most about $1.55 if every call uses its full budget, and the queue retries a failed review up to twice. `claude-opus-5-5` costs twice as much per token. Compare quality on your own pull requests before switching models. Keep plan quotas in [`src/lib/billing/plans.ts`](../src/lib/billing/plans.ts) consistent with your per-review cost.
 
 ## 4. Billing (NEXORA)
 
@@ -63,7 +63,7 @@ CodeReviewer has no checkout of its own. Plans are bought in NEXORA Console for 
 | `DATABASE_URL` | Yes | PostgreSQL 14+ connection string |
 | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For sign-in and reviews | From step 2. Until all six are set, the public site runs, sign-in shows "opens soon", webhooks return 503, and the worker idles |
 | `ANTHROPIC_API_KEY` | For reviews | From step 3. The worker idles without it |
-| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | No | Defaults `claude-opus-5-5`, `medium` |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | No | Defaults `claude-sonnet-5-5`, `medium` |
 | `NEXORA_SYNC_SECRET`, `NEXORA_CONSOLE_URL`, `NEXORA_API_URL` | For paid plans | Shared with NEXORA Core; without it every account is Free. See [nexora-integration.md](nexora-integration.md) |
 | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `NEXORA_ACCOUNT_URL`, `GITHUB_SIGNIN` | No | NEXORA sign-in, only for the instance hosted on NEXORA; same document |
 | `WORKER_CONCURRENCY` | No | Reviews per worker process, default 3 |

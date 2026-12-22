@@ -9,6 +9,7 @@ x-app: &app
 
 services:
   postgres:
+    mem_limit: 512m
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: codereviewer
@@ -36,6 +37,7 @@ services:
         condition: service_healthy
 
   web:
+    mem_limit: 384m
     <<: *app
     ports:
       - "${PORT:-3000}:3000"
@@ -44,6 +46,7 @@ services:
         condition: service_completed_successfully
 
   worker:
+    mem_limit: 1g
     <<: *app
     command: ["node", "dist/worker/index.mjs"]
     healthcheck:

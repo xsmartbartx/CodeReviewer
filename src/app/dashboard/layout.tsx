@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { GlobalBar } from "@/components/nexora-chrome";
 import { requireViewer } from "@/lib/dashboard";
+import { isPlatformOwner } from "@/lib/owner";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <Link href="/docs" className="hover:text-zinc-900 dark:hover:text-zinc-100">
                 Docs
               </Link>
+              {isPlatformOwner(viewer) && (
+                <Link href="/dashboard/owner" className="hover:text-zinc-900 dark:hover:text-zinc-100">
+                  All accounts
+                </Link>
+              )}
             </nav>
           </div>
           <div className="flex items-center gap-3">

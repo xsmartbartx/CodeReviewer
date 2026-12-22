@@ -21,7 +21,7 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: optional,
 
   ANTHROPIC_API_KEY: optional,
-  ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+  ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
 
   // NEXORA Core billing (docs/nexora-integration.md): every plan is bought in the NEXORA Console.
@@ -38,6 +38,9 @@ const schema = z.object({
   NEXORA_ACCOUNT_URL: z.url().default("https://account.onenexora.com"),
   // "off" hides GitHub sign-in once everyone uses NEXORA sign-in. Linking still uses GitHub OAuth.
   GITHUB_SIGNIN: z.enum(["on", "off"]).default("on"),
+  // The platform owner: NEXORA (Clerk) user IDs, comma-separated, normally one; the same value as
+  // NEXORA Console's NEXORA_OWNER_USER_IDS. Empty = /dashboard/owner is off (404).
+  NEXORA_OWNER_USER_IDS: z.string().default(""),
 
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(3),
 });
