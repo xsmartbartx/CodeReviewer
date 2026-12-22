@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { OWNER_PAGE_SIZE, ownerAccounts, ownerOverview, recordOwnerEvent, requireOwner } from "@/lib/owner";
 
 export const metadata = { title: "All accounts" };
@@ -47,11 +47,9 @@ export default async function OwnerPage({
           name="q"
           defaultValue={q}
           placeholder="GitHub login or NEXORA organisation"
-          className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
         />
-        <button className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium dark:border-zinc-700">
-          Search
-        </button>
+        <Button variant="secondary">Search</Button>
       </form>
 
       <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">

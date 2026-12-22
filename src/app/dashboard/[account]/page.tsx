@@ -48,7 +48,7 @@ export default async function AccountPage({ params }: Props) {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
           <Meter value={used} max={plan.reviewsPerMonth} label="Reviews this month" />
           <p className="mt-3 text-xs text-zinc-500">
@@ -111,7 +111,12 @@ export default async function AccountPage({ params }: Props) {
           existing one.
         </EmptyState>
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <Card
+          tabIndex={0}
+          role="region"
+          aria-label="Recent reviews"
+          className="focus-visible:outline-brand-600 overflow-x-auto p-0 focus-visible:outline-2"
+        >
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 text-xs text-zinc-500 uppercase dark:border-zinc-800">
               <tr>

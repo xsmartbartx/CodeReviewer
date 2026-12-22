@@ -381,6 +381,21 @@ describe("hourly pull from Core", () => {
     expect(row?.plan).toBe("team");
   });
 
+  it("frees nobody over an entry it cannot read, and keeps a plan it does not know", async () => {
+    await applyOrgPlan(ORG, "pro", new Date((NOW - 60) * 1000));
+    await expect(pullOrgPlans({ fetchImpl: answer([null]), now: NOW * 1000 })).rejects.toThrow("unexpected body");
+    const galaxy = answer([{ org_id: ORG, plan_id: "galaxy" }]);
+    expect(await pullOrgPlans({ fetchImpl: galaxy, now: NOW * 1000 })).toEqual({ applied: 0, freed: 0 });
+    const [row] = await database.select().from(nexoraOrgPlans);
+    expect(row?.plan).toBe("pro");
+  });
+
+  it("ignores a late update older than the pull that confirmed Free", async () => {
+    await applyOrgPlan(ORG, "free", new Date((NOW - 120) * 1000));
+    await pullOrgPlans({ fetchImpl: answer([]), now: NOW * 1000 });
+    expect(await applyOrgPlan(ORG, "pro", new Date((NOW - 60) * 1000))).toBe("stale");
+  });
+
   it("changes nothing when Core cannot be read, and does nothing while NEXORA is off", async () => {
     await applyOrgPlan(ORG, "pro", new Date(NOW * 1000));
     const failing = (async () => new Response("no", { status: 503 })) as unknown as typeof fetch;

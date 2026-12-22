@@ -60,7 +60,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
           {linkMessage.text}
         </div>
       )}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>
           <h2 className="text-sm text-zinc-500">Current plan</h2>
           <p className="mt-1 text-2xl font-semibold">{plan.name}</p>

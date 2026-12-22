@@ -42,7 +42,7 @@ export default async function OwnerAccountPage({ params }: Props) {
           .join(" · ")}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
           <h2 className="mb-3 font-semibold">Repositories</h2>
           {repos.length === 0 ? (
@@ -66,14 +66,14 @@ export default async function OwnerAccountPage({ params }: Props) {
           ) : (
             <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
               {reviews.map(({ review, repoName }) => (
-                <li key={review.id} className="flex items-center justify-between gap-4 py-2">
-                  <span className="min-w-0">
+                <li key={review.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+                  <span className="max-w-full min-w-0">
                     <span className="block truncate">
                       {repoName} #{review.prNumber} {review.prTitle ?? ""}
                     </span>
                     <span className="text-xs text-zinc-500">{timeAgo(review.createdAt)}</span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-3">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <FindingSummary counts={review.findingCounts} />
                     <StatusBadge review={review} />
                   </span>

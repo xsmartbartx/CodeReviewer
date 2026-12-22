@@ -1,3 +1,4 @@
+import type { Plan } from "@/db/schema";
 import { nexora } from "@/lib/env";
 import { applyOrgPlanList, isPlan, ORG_ID } from "./org-plans";
 import { sign } from "./signature";
@@ -27,9 +28,14 @@ export async function pullOrgPlans(
   if (!response.ok) throw new Error(`NEXORA Core answered HTTP ${response.status}`);
   const body = (await response.json()) as { entitlements?: unknown };
   if (!Array.isArray(body.entitlements)) throw new Error("NEXORA Core sent an unexpected body");
-  const plans = body.entitlements.flatMap((e) => {
+  const plans: { orgId: string; plan: Plan }[] = [];
+  const unknown: string[] = [];
+  for (const e of body.entitlements) {
     const { org_id: orgId, plan_id: plan } = (e ?? {}) as Record<string, unknown>;
-    return typeof orgId === "string" && ORG_ID.test(orgId) && isPlan(plan) ? [{ orgId, plan }] : [];
-  });
-  return applyOrgPlanList(plans, new Date(seconds * 1000));
+    // Whoever an unreadable entry was about would look absent and drop to Free.
+    if (typeof orgId !== "string" || !ORG_ID.test(orgId)) throw new Error("NEXORA Core sent an unexpected body");
+    if (isPlan(plan)) plans.push({ orgId, plan });
+    else unknown.push(orgId); // a plan this version does not know: keep the current one
+  }
+  return applyOrgPlanList(plans, new Date(seconds * 1000), unknown);
 }

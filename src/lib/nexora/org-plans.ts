@@ -1,5 +1,5 @@
-import { and, eq, lte, ne, notInArray, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { and, eq, lt, lte, ne, notInArray, sql } from "drizzle-orm";
+import { db, type Db } from "@/db";
 import { nexoraOrgPlans, type Account, type Plan } from "@/db/schema";
 import { effectivePlan, type PlanDefinition } from "@/lib/billing/plans";
 import { nexora } from "@/lib/env";
@@ -17,8 +17,13 @@ export function isPlan(value: unknown): value is Plan {
  * update older than the stored one is ignored ("stale"). Equal times apply again, which makes a
  * redelivered event idempotent.
  */
-export async function applyOrgPlan(orgId: string, plan: Plan, asOf: Date): Promise<"applied" | "stale"> {
-  const rows = await db()
+export async function applyOrgPlan(
+  orgId: string,
+  plan: Plan,
+  asOf: Date,
+  tx: Pick<Db, "insert"> = db(),
+): Promise<"applied" | "stale"> {
+  const rows = await tx
     .insert(nexoraOrgPlans)
     .values({ orgId, plan, asOf })
     .onConflictDoUpdate({
@@ -50,25 +55,34 @@ export async function accountPlan(account: Pick<Account, "nexoraOrgId">): Promis
 
 /**
  * Core's full list as of `asOf`: every listed organisation gets its plan and every other one Core told
- * us about drops to Free. An update pushed after `asOf` wins. Returns how many rows changed.
+ * us about drops to Free, except those in `keep`. An update pushed after `asOf` wins. All or nothing.
+ * Returns how many rows changed.
  */
 export async function applyOrgPlanList(
   plans: { orgId: string; plan: Plan }[],
   asOf: Date,
+  keep: string[] = [],
 ): Promise<{ applied: number; freed: number }> {
-  let applied = 0;
-  for (const { orgId, plan } of plans) if ((await applyOrgPlan(orgId, plan, asOf)) === "applied") applied++;
-  const listed = plans.map((p) => p.orgId);
-  const freed = await db()
-    .update(nexoraOrgPlans)
-    .set({ plan: "free", asOf, updatedAt: new Date() })
-    .where(
-      and(
-        ne(nexoraOrgPlans.plan, "free"),
-        lte(nexoraOrgPlans.asOf, asOf),
-        listed.length ? notInArray(nexoraOrgPlans.orgId, listed) : undefined,
-      ),
-    )
-    .returning({ orgId: nexoraOrgPlans.orgId });
-  return { applied, freed: freed.length };
+  return db().transaction(async (tx) => {
+    let applied = 0;
+    for (const { orgId, plan } of plans) if ((await applyOrgPlan(orgId, plan, asOf, tx)) === "applied") applied++;
+    const listed = [...plans.map((p) => p.orgId), ...keep];
+    const freed = await tx
+      .update(nexoraOrgPlans)
+      .set({ plan: "free", asOf, updatedAt: new Date() })
+      .where(
+        and(
+          ne(nexoraOrgPlans.plan, "free"),
+          lte(nexoraOrgPlans.asOf, asOf),
+          listed.length ? notInArray(nexoraOrgPlans.orgId, listed) : undefined,
+        ),
+      )
+      .returning({ orgId: nexoraOrgPlans.orgId });
+    // The list also confirms who is Free, so an older update that arrives late stays ignored.
+    await tx
+      .update(nexoraOrgPlans)
+      .set({ asOf })
+      .where(and(eq(nexoraOrgPlans.plan, "free"), lt(nexoraOrgPlans.asOf, asOf)));
+    return { applied, freed: freed.length };
+  });
 }
