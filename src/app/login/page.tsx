@@ -1,12 +1,25 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/logo";
+import { GlobalBar } from "@/components/nexora-chrome";
 import { safeRedirectPath } from "@/lib/auth/session";
 import { currentViewer } from "@/lib/auth/viewer";
 import { clerk, env, github } from "@/lib/env";
 
 export const metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
+
+/** The NEXORA bar and the Console's colours (nexora-app, globals.css), as on the dashboard behind it. */
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="nexora-app flex min-h-screen flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <GlobalBar />
+      <main id="main" className="flex flex-1 items-center justify-center px-4 py-10">
+        {children}
+      </main>
+    </div>
+  );
+}
 
 type Props = { searchParams: Promise<{ next?: string; error?: string }> };
 
@@ -23,9 +36,9 @@ export default async function LoginPage({ searchParams }: Props) {
 
   if (!githubSignIn && !nexoraSignIn) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
-        <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          <Link href="/" className="inline-flex">
+      <Frame>
+        <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900">
+          <Link href="/" className="inline-flex" aria-label="CodeReviewer home">
             <LogoMark className="size-10" />
           </Link>
           <h1 className="mt-5 text-xl font-semibold">Sign-in opens soon</h1>
@@ -37,20 +50,22 @@ export default async function LoginPage({ searchParams }: Props) {
             in the meantime.
           </p>
         </div>
-      </main>
+      </Frame>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <Link href="/" className="inline-flex">
+    <Frame>
+      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900">
+        <Link href="/" className="inline-flex" aria-label="CodeReviewer home">
           <LogoMark className="size-10" />
         </Link>
         <h1 className="mt-5 text-xl font-semibold">Sign in to CodeReviewer</h1>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
           {nexoraSignIn
-            ? "Use your NEXORA account to see your organisation's GitHub accounts, or GitHub to see the installations you can access."
+            ? githubSignIn
+              ? "Use your NEXORA account to see your organisation's GitHub accounts, or GitHub to see the installations you can access."
+              : "Use your NEXORA account to see your organisation's GitHub accounts."
             : "Use your GitHub account. We only read your profile and which installations you can access."}
         </p>
         {error && (
@@ -64,7 +79,7 @@ export default async function LoginPage({ searchParams }: Props) {
         {nexoraSignIn && (
           <a
             href={nexoraSignIn}
-            className="bg-brand-600 hover:bg-brand-700 mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white"
+            className="bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-600 mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             Continue with NEXORA
           </a>
@@ -92,6 +107,6 @@ export default async function LoginPage({ searchParams }: Props) {
           .
         </p>
       </div>
-    </main>
+    </Frame>
   );
 }
