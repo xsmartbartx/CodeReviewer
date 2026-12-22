@@ -10,7 +10,9 @@ const PLAN_PULL_QUEUE = "nexora-plan-pull";
 
 async function main() {
   const { WORKER_CONCURRENCY, ANTHROPIC_API_KEY } = env();
-  const missing = [!github() && "the six GITHUB_* variables", !ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY"].filter(Boolean);
+  const missing = [!github() && "the six GITHUB_* variables", !ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY"].filter(
+    Boolean,
+  );
   if (missing.length > 0) {
     // Stay up instead of crash-looping under the container restart policy; restart once configured.
     const message = `[worker] reviews are off until ${missing.join(" and ")} are set; restart the worker after setting them`;
