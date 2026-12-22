@@ -1,16 +1,15 @@
 import { createHmac } from "node:crypto";
 import { eq } from "drizzle-orm";
-import Stripe from "stripe";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST as orgPlanRoute } from "@/app/api/internal/org-plan/route";
 import type { Db } from "@/db";
 import { accounts, nexoraLinkRequests, nexoraOrgPlans, repositories, reviews, users, type User } from "@/db/schema";
 import { effectivePlan, PLANS } from "@/lib/billing/plans";
-import { applySubscription, handleStripeEvent, isOwnSubscription } from "@/lib/billing/stripe";
 import { resetEnvForTesting } from "@/lib/env";
 import { handleWebhook } from "@/lib/github/handlers";
 import { canLink, completeLink, isFreshSignIn, parseGrant, startLink, unlink } from "@/lib/nexora/link";
 import { accountPlan, applyOrgPlan, linkedOrgPlan } from "@/lib/nexora/org-plans";
+import { PULL_PATH, pullOrgPlans } from "@/lib/nexora/pull";
 import { sign, verify } from "@/lib/nexora/signature";
 import { processReviewJob } from "@/worker/process";
 import { createTestDb } from "./helpers/db";
@@ -142,29 +141,22 @@ describe("POST /api/internal/org-plan", () => {
 });
 
 describe("effective plan", () => {
-  const own = (plan: "free" | "pro" | "team", status: string | null = "active") => ({
-    plan,
-    subscriptionStatus: status,
-  });
-
-  it("is the higher of the account's own plan and its organisation's", () => {
-    expect(effectivePlan(own("free", null), true, "pro").id).toBe("pro");
-    expect(effectivePlan(own("team"), true, "pro").id).toBe("team");
-    expect(effectivePlan(own("pro"), true, "team").id).toBe("team");
-    expect(effectivePlan(own("pro", "canceled"), true, "free").id).toBe("free");
-    expect(effectivePlan(own("pro"), true, null).id).toBe("pro");
-    expect(effectivePlan(own("free", null), false, "free")).toMatchObject({ name: "Self-hosted" });
+  it("is the linked organisation's plan, and Free without one", () => {
+    expect(effectivePlan("pro").id).toBe("pro");
+    expect(effectivePlan("team").id).toBe("team");
+    expect(effectivePlan("free").id).toBe("free");
+    expect(effectivePlan(null).id).toBe("free");
   });
 
   it("uses a linked organisation's plan only while the integration is on", async () => {
     const account = await insertAccount({ nexoraOrgId: ORG });
     await applyOrgPlan(ORG, "team", new Date(NOW * 1000));
     expect(await linkedOrgPlan(account)).toBe("team");
-    expect((await accountPlan(account, true)).id).toBe("team");
+    expect((await accountPlan(account)).id).toBe("team");
 
     disableNexora();
     expect(await linkedOrgPlan(account)).toBeNull();
-    expect((await accountPlan(account, true)).id).toBe("free");
+    expect((await accountPlan(account)).id).toBe("free");
   });
 
   it("raises the worker's review quota for a linked account", async () => {
@@ -189,7 +181,6 @@ describe("effective plan", () => {
     const deps = {
       portFor: async () => github,
       model: () => new FakeModel(() => ({ summary: "Fine.", files: [], findings: [] })),
-      billing: true,
     };
     const job = {
       installationId: 555,
@@ -357,57 +348,61 @@ describe("linking an account to an organisation", () => {
   });
 });
 
-describe("the shared Stripe account", () => {
-  const STRIPE_ENV = {
-    STRIPE_SECRET_KEY: "sk_test_123",
-    STRIPE_WEBHOOK_SECRET: "whsec_test_123",
-    STRIPE_PRICE_PRO: "price_pro",
-    STRIPE_PRICE_TEAM: "price_team",
-  };
-  beforeAll(() => Object.assign(process.env, STRIPE_ENV));
-  afterAll(() => {
-    for (const key of Object.keys(STRIPE_ENV)) delete process.env[key];
+describe("hourly pull from Core", () => {
+  const answer = (entitlements: unknown[]) =>
+    (async () => new Response(JSON.stringify({ entitlements }))) as unknown as typeof fetch;
+
+  it("signs the request and applies Core's list, freeing organisations it no longer lists", async () => {
+    process.env.NEXORA_API_URL = "https://core.example.test/";
     resetEnvForTesting();
+    await applyOrgPlan("org_2zyxwvutsrqpo", "team", new Date((NOW - 60) * 1000));
+    let seen: { url: string; headers: Record<string, string> } | undefined;
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      seen = { url, headers: init.headers as Record<string, string> };
+      return new Response(
+        JSON.stringify({ entitlements: [{ org_id: ORG, product: "codereviewer", plan_id: "pro", limits: {} }] }),
+      );
+    }) as unknown as typeof fetch;
+    expect(await pullOrgPlans({ fetchImpl, now: NOW * 1000 })).toEqual({ applied: 1, freed: 1 });
+    expect(seen?.url).toBe(`https://core.example.test${PULL_PATH}`);
+    expect(seen?.headers["x-nexora-signature"]).toBe(sign(SECRET, NOW, `GET ${PULL_PATH}`));
+    const rows = await database.select().from(nexoraOrgPlans);
+    expect(Object.fromEntries(rows.map((r) => [r.orgId, r.plan]))).toEqual({
+      [ORG]: "pro",
+      org_2zyxwvutsrqpo: "free",
+    });
+    delete process.env.NEXORA_API_URL;
   });
 
-  const subscription = (metadata: Record<string, string>, price = "price_pro", customer = "cus_1") =>
-    ({
-      id: "sub_core",
-      object: "subscription",
-      customer,
-      status: "active",
-      metadata,
-      items: { data: [{ price: { id: price }, current_period_end: NOW }] },
-    }) as unknown as Stripe.Subscription;
-
-  it("leaves Core's subscriptions (orgId metadata) to Core, even on our prices and customers", async () => {
-    const account = await insertAccount({ stripeCustomerId: "cus_1" });
-    const core = subscription({ orgId: ORG, product: "codereviewer" });
-    expect(isOwnSubscription(core)).toBe(false);
-    await applySubscription(core);
-    expect((await database.select().from(accounts).where(eq(accounts.id, account.id)))[0]?.plan).toBe("free");
+  it("does not undo a push newer than the pull", async () => {
+    await applyOrgPlan(ORG, "team", new Date((NOW + 60) * 1000));
+    await pullOrgPlans({ fetchImpl: answer([]), now: NOW * 1000 });
+    const [row] = await database.select().from(nexoraOrgPlans);
+    expect(row?.plan).toBe("team");
   });
 
-  it("ignores another product's subscription on a customer it knows", async () => {
-    await insertAccount({ stripeCustomerId: "cus_1" });
-    expect(isOwnSubscription(subscription({}, "price_vigilo"))).toBe(false);
-    await applySubscription(subscription({}, "price_vigilo"));
-    expect((await database.select().from(accounts))[0]).toMatchObject({ plan: "free", stripeSubscriptionId: null });
+  it("frees nobody over an entry it cannot read, and keeps a plan it does not know", async () => {
+    await applyOrgPlan(ORG, "pro", new Date((NOW - 60) * 1000));
+    await expect(pullOrgPlans({ fetchImpl: answer([null]), now: NOW * 1000 })).rejects.toThrow("unexpected body");
+    const galaxy = answer([{ org_id: ORG, plan_id: "galaxy" }]);
+    expect(await pullOrgPlans({ fetchImpl: galaxy, now: NOW * 1000 })).toEqual({ applied: 0, freed: 0 });
+    const [row] = await database.select().from(nexoraOrgPlans);
+    expect(row?.plan).toBe("pro");
   });
 
-  it("still applies its own subscriptions", () => {
-    expect(isOwnSubscription(subscription({ accountId: "a" }))).toBe(true);
-    expect(isOwnSubscription(subscription({}, "price_team"))).toBe(true);
+  it("ignores a late update older than the pull that confirmed Free", async () => {
+    await applyOrgPlan(ORG, "free", new Date((NOW - 120) * 1000));
+    await pullOrgPlans({ fetchImpl: answer([]), now: NOW * 1000 });
+    expect(await applyOrgPlan(ORG, "pro", new Date((NOW - 60) * 1000))).toBe("stale");
   });
 
-  it("does not fetch subscriptions for checkouts it did not create", async () => {
-    resetEnvForTesting();
-    const event = {
-      id: "evt_core_checkout",
-      type: "checkout.session.completed",
-      data: { object: { mode: "subscription", subscription: "sub_core", client_reference_id: null } },
-    } as unknown as Stripe.Event;
-    // A Stripe API call would fail with the fake key; finishing quietly shows none was made.
-    await expect(handleStripeEvent(event)).resolves.toBeUndefined();
+  it("changes nothing when Core cannot be read, and does nothing while NEXORA is off", async () => {
+    await applyOrgPlan(ORG, "pro", new Date(NOW * 1000));
+    const failing = (async () => new Response("no", { status: 503 })) as unknown as typeof fetch;
+    await expect(pullOrgPlans({ fetchImpl: failing, now: NOW * 1000 })).rejects.toThrow("HTTP 503");
+    disableNexora();
+    expect(await pullOrgPlans({ fetchImpl: failing })).toBeNull();
+    const [row] = await database.select().from(nexoraOrgPlans);
+    expect(row?.plan).toBe("pro");
   });
 });

@@ -15,7 +15,7 @@ What to do before charging customers. The code is ready; these items are busines
 - [ ] Run `npm run smoke:review` and a few real pull requests, then compare the tokens shown on each review page with [Anthropic pricing](https://www.anthropic.com/pricing). Multiply by each plan's `reviewsPerMonth` and confirm the margin in `src/lib/billing/plans.ts`.
 - [ ] Decide the model and effort (`ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`) from those measurements.
 - [ ] Set an Anthropic spend limit and usage alerts in the Claude Console.
-- [ ] Create the live Stripe prices, webhook, and customer portal (see [deployment.md](deployment.md#4-set-up-stripe-skip-to-self-host-without-billing)). Turn on Stripe Tax if you need to collect VAT or sales tax, and add `automatic_tax: { enabled: true }` to the Checkout session in `src/lib/billing/stripe.ts`.
+- [ ] Set `NEXORA_SYNC_SECRET` (same value as Core's `CODEREVIEWER_SYNC_SECRET`) so plans bought in NEXORA Console apply.
 
 ## Production setup
 
@@ -24,7 +24,7 @@ What to do before charging customers. The code is ready; these items are busines
 - [ ] Daily PostgreSQL backups, with one restore tested.
 - [ ] Log retention and an alert on repeated `[worker] ... failed` lines.
 - [ ] A support inbox at `SUPPORT_EMAIL` that someone reads.
-- [ ] A separate staging deployment with its own GitHub App (`--private`) and Stripe test keys.
+- [ ] A separate staging deployment with its own GitHub App (`--private`).
 
 ## Go to market
 

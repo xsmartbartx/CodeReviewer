@@ -2,7 +2,7 @@
 
 AI code review for GitHub pull requests, powered by Claude. Install the GitHub App, open a pull request, and get a review in minutes: a summary of the change, comments on the exact lines that need attention, and one-click suggested fixes.
 
-CodeReviewer is a complete SaaS: GitHub App, review engine, dashboard, Stripe billing, marketing site, and documentation. Run it as a paid service or self-host it without billing.
+CodeReviewer is a complete SaaS: GitHub App, review engine, dashboard, plans billed through NEXORA, marketing site, and documentation. Run it as a paid service or self-host it without billing.
 
 ## Features
 
@@ -13,7 +13,7 @@ CodeReviewer is a complete SaaS: GitHub App, review engine, dashboard, Stripe bi
 - **Merge gates**: optional request-changes reviews and a `CodeReviewer` check run for branch protection.
 - **Per-repo config** in `.codereviewer.yaml` (profiles, language, path filters, path instructions). Reads `.coderabbit.yaml` for easy migration.
 - **Safe by default**: verified webhooks, idempotent processing, config read from the base branch for fork PRs, PR content treated as untrusted, no source code stored.
-- **Plans and quotas**: Free, Pro, and Team plans with Stripe Checkout and the Customer Portal. Billing switches off cleanly for self-hosting.
+- **Plans and quotas**: Free, Pro, and Team plans, bought in NEXORA Console and synced from NEXORA Core. Without NEXORA every account is on Free.
 
 ## How it works
 
@@ -26,7 +26,7 @@ flowchart LR
     W -- "structured review" --> C["Claude API"]
     W -- "review, comments, check" --> GH
     U["User"] -- "GitHub sign-in" --> WEB
-    WEB <-- "Checkout, Portal, webhooks" --> S["Stripe"]
+    WEB <-- "Plans (push and hourly pull)" --> S["NEXORA Core"]
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the full design.
@@ -83,7 +83,7 @@ One Docker image runs both processes: the web server (default command) and the w
 - **Render**: the [render.yaml](render.yaml) blueprint creates the web service, worker, and database
 - **Fly.io, Railway, ECS, Kubernetes**: any host that runs a container and a PostgreSQL database
 
-[docs/deployment.md](docs/deployment.md) covers the GitHub App, Stripe, environment variables, and each host step by step. Before charging customers, work through [docs/launch-checklist.md](docs/launch-checklist.md).
+[docs/deployment.md](docs/deployment.md) covers the GitHub App, NEXORA billing, environment variables, and each host step by step. Before charging customers, work through [docs/launch-checklist.md](docs/launch-checklist.md).
 
 ## Configuration
 
@@ -100,7 +100,7 @@ src/
   db/                  Drizzle schema, client, migration runner
   lib/
     auth/              GitHub OAuth sign-in and sessions
-    billing/           Plans and Stripe integration
+    billing/           Plans and quotas
     config/            .codereviewer.yaml schema, loader, path filters
     github/            GitHub App client, webhook handlers, commands
     review/            Review engine: diff parsing, prompts, Claude client, findings, formatting
@@ -127,7 +127,7 @@ docs/                  Architecture, deployment, launch checklist
 
 ## Tech stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL with Drizzle ORM, pg-boss, Octokit, the Anthropic TypeScript SDK, Stripe, Vitest.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL with Drizzle ORM, pg-boss, Octokit, the Anthropic TypeScript SDK, Vitest.
 
 ## License
 

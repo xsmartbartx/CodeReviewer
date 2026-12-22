@@ -24,9 +24,10 @@ workflow (`/api/health`) and the Control Center, and runs it like its other prod
 | --------------------- | ------------ | ----------------------------------------------------------------------- |
 | `NEXORA_SYNC_SECRET`  | CodeReviewer | Shared with Core's `CODEREVIEWER_SYNC_SECRET`. Turns phase 2 on          |
 | `NEXORA_CONSOLE_URL`  | CodeReviewer | Where the link flow sends an organisation admin. Default Console URL     |
+| `NEXORA_API_URL`      | CodeReviewer | Core's API, for the hourly pull. Default `https://api.onenexora.com`    |
 
 - `POST /api/internal/org-plan` receives an organisation's plan from Core: body
-  `{"clerk_org_id", "plan_id", "as_of"}` (`as_of` is the Stripe event time in Unix seconds),
+  `{"clerk_org_id", "plan_id", "as_of"}` (`as_of` is Core's time in Unix seconds; extra keys are ignored),
   headers `X-Nexora-Timestamp` and `X-Nexora-Signature` = hex
   `HMAC-SHA256(secret, "<timestamp>.<body>")`. It has a 5-minute replay window, is idempotent,
   and ignores updates older than the stored one.
@@ -39,13 +40,14 @@ workflow (`/api/health`) and the Control Center, and runs it like its other prod
   2. Console redirects to `/api/nexora/link/complete?grant=<base64url JSON>&ts=<t>&sig=<hex>`.
      The JSON is `{org_id, org_name, account_id, nonce, plan_id}` and the signature is
      `HMAC-SHA256(secret, "link.<t>.<JSON>")`, valid for 10 minutes.
-- The effective plan is the higher of the account's own subscription and its organisation's
-  plan. Quotas are still enforced here, from this database. With `NEXORA_SYNC_SECRET` set, plans
-  apply even without CodeReviewer's own Stripe variables (unlinked accounts are then Free).
-- An unlinked account keeps CodeReviewer's own Stripe checkout and portal. The Stripe webhook
-  ignores Core's subscriptions (those with `orgId` metadata), and Core ignores ours (`accountId`).
-- **Rollback:** unset `NEXORA_SYNC_SECRET`. The endpoint answers 404 and every account is back on
-  its own plan. The added columns and table stay unused.
+- Every plan is bought in NEXORA Console (NEXORA ADR-0021); CodeReviewer has no Stripe code of its
+  own. An account's plan is its linked organisation's; an unlinked account, or an instance without
+  `NEXORA_SYNC_SECRET`, is Free. Quotas are enforced here, from this database.
+- The worker pulls `GET <NEXORA_API_URL>/v1/internal/entitlements/codereviewer` hourly, signed
+  `HMAC-SHA256(secret, "<timestamp>.GET <path>")`, so a push missed while CodeReviewer was down
+  heals. An organisation Core no longer lists drops to Free; a push newer than the pull wins.
+- **Rollback:** unset `NEXORA_SYNC_SECRET`. The endpoint answers 404, the pull stops and every
+  account is on Free.
 
 ## Phase 3: NEXORA sign-in
 

@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
 import { accounts, memberships, repositories, reviews, type Account, type User } from "@/db/schema";
 import { currentViewer, type Viewer } from "@/lib/auth/viewer";
-import { plansEnforced } from "@/lib/env";
 import { accountPlan } from "@/lib/nexora/org-plans";
 import { reviewsUsed } from "@/lib/usage";
 
@@ -41,11 +40,10 @@ async function visibleAccounts(viewer: Viewer, where?: SQL): Promise<Account[]> 
 }
 
 export async function accountsForViewer(viewer: Viewer) {
-  const enforced = plansEnforced();
   return Promise.all(
     (await visibleAccounts(viewer)).map(async (account) => ({
       account,
-      plan: await accountPlan(account, enforced),
+      plan: await accountPlan(account),
       used: await reviewsUsed(account.id),
     })),
   );

@@ -14,7 +14,7 @@ flowchart TD
         WH["/api/github/webhook"]
         AUTH["/api/auth/*"]
         DASH["Dashboard and server actions"]
-        BILL["/api/billing/*, /api/stripe/webhook"]
+        BILL["/api/internal/org-plan (NEXORA Core)"]
         SITE["Marketing site, docs, /schema.json"]
     end
 
@@ -29,7 +29,7 @@ flowchart TD
     end
 
     CLAUDE["Claude API"]
-    STRIPE["Stripe"]
+    CORE["NEXORA Core"]
 
     PR --> WH
     WH --> APPDB
@@ -42,7 +42,7 @@ flowchart TD
     AUTH <--> OAUTH
     AUTH --> APPDB
     DASH --> APPDB
-    BILL <--> STRIPE
+    BILL <--> CORE
     BILL --> APPDB
 ```
 
@@ -64,11 +64,11 @@ flowchart TD
 | --- | --- |
 | `users` | People who signed in with GitHub |
 | `sessions` | SHA-256 hashes of session tokens, with expiry |
-| `accounts` | GitHub users or organizations with the app installed; plan and Stripe state |
+| `accounts` | GitHub users or organizations with the app installed, and the NEXORA organisation each is linked to |
 | `memberships` | Which users can see which accounts (from GitHub's installation access at sign-in) |
 | `repositories` | Repositories in each installation, with the dashboard toggle and an `active` flag |
 | `reviews` | One row per review attempt, used for history and quota counting |
-| `webhook_deliveries`, `stripe_events` | Idempotency keys, pruned by the daily maintenance job |
+| `webhook_deliveries`, `stripe_events` | Idempotency keys, pruned by the daily maintenance job (`stripe_events` is no longer written) |
 
 Quotas count `completed` reviews since the first of the current month (UTC). Removing a repository from the installation marks it inactive rather than deleting it, so usage cannot be reset by removing and re-adding a repository.
 
