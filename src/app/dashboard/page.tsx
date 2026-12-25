@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Badge, ButtonLink, Card, EmptyState, Meter, PageHeader } from "@/components/ui";
 import { accountsForViewer, requireViewer } from "@/lib/dashboard";
-import { clerk } from "@/lib/env";
+import { clerk, nexora } from "@/lib/env";
 import { installUrl } from "@/lib/github/app";
 
 export const metadata = { title: "Dashboard" };
@@ -20,13 +20,22 @@ export default async function DashboardPage() {
         {viewer.orgId ? (
           <EmptyState title="No GitHub accounts are linked to this organisation yet">
             <p>
-              Install CodeReviewer on GitHub, then link the account to this organisation from its Billing page. Linking
-              needs a GitHub sign-in by the account&apos;s owner or by whoever installed the app, and an organisation
-              admin&apos;s confirmation in NEXORA Console.
+              {nexora()
+                ? "First install CodeReviewer on GitHub. Then link that GitHub account to this organisation: sign in with GitHub as the account's owner or as whoever installed the app, and an organisation admin confirms in NEXORA Console."
+                : "Install CodeReviewer on GitHub and pick the repositories to review."}
             </p>
-            <ButtonLink href={install} className="mt-6">
-              Install the GitHub App
-            </ButtonLink>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <ButtonLink href={install}>Install the GitHub App</ButtonLink>
+              {nexora() && (
+                // A plain link: the target is a route handler that starts GitHub sign-in, never prefetched.
+                <a
+                  href="/api/nexora/link/continue"
+                  className="inline-flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  Link your GitHub account
+                </a>
+              )}
+            </div>
           </EmptyState>
         ) : (
           <EmptyState title="Choose an organisation">
