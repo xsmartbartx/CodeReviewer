@@ -75,6 +75,11 @@ export async function accountForUser(userId: string, login: string): Promise<Acc
   return accountForViewer({ kind: "github", user: { id: userId } as User }, login);
 }
 
+/** Every account the GitHub user may see. */
+export async function accountsForUser(userId: string): Promise<Account[]> {
+  return visibleAccounts({ kind: "github", user: { id: userId } as User });
+}
+
 export async function requireAccount(login: string): Promise<{ viewer: Viewer; user: User; account: Account }> {
   const viewer = await requireViewer(`/dashboard/${login}`);
   const account = await accountForViewer(viewer, login);

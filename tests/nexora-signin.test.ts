@@ -1,8 +1,10 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db";
-import { accounts, memberships, users } from "@/db/schema";
-import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import { accounts, memberships, nexoraLinkRequests, sessions, users } from "@/db/schema";
+import { createSession, hashToken, SESSION_COOKIE } from "@/lib/auth/session";
 import { resetEnvForTesting } from "@/lib/env";
+import { LINK_COOKIE } from "@/lib/nexora/link";
 import { createTestDb } from "./helpers/db";
 
 // The request's cookies and Clerk's view of it, set per test.
@@ -31,6 +33,7 @@ vi.mock("@clerk/nextjs/server", () => ({
 const { currentViewer, isOrgAdmin } = await import("@/lib/auth/viewer");
 const { accountsForViewer, viewerCanAccess, accountForViewer } = await import("@/lib/dashboard");
 const { unlinkNexora } = await import("@/app/dashboard/actions");
+const { GET: continueLink } = await import("@/app/api/nexora/link/continue/route");
 const { POST: logout } = await import("@/app/api/auth/logout/route");
 
 const ORG = "org_2abcdefghijkl";
@@ -196,6 +199,97 @@ describe("managing a linked account", () => {
     await signInWithGitHub(42, [linked.id]);
     await expectRedirect(unlinkNexora(form(linked.id)));
     expect(await linkedOrg()).toBeNull();
+  });
+});
+
+describe("starting a link from GitHub sign-in", () => {
+  beforeEach(() => {
+    process.env.NEXORA_SYNC_SECRET = "nexora-shared-secret";
+    process.env.NEXORA_CONSOLE_URL = "https://console.example.test";
+    resetEnvForTesting();
+  });
+  afterEach(() => {
+    delete process.env.NEXORA_SYNC_SECRET;
+    delete process.env.NEXORA_CONSOLE_URL;
+  });
+
+  async function start(query = "") {
+    const url = new URL(`http://localhost:3000/api/nexora/link/continue${query}`);
+    const response = await continueLink({ nextUrl: url } as unknown as Parameters<typeof continueLink>[0]);
+    return { response, to: new URL(response.headers.get("location")!) };
+  }
+  const requests = () => database.select().from(nexoraLinkRequests);
+
+  // The installer (GitHub id 42) can see all of these; only "initech" is left to link.
+  async function seedLinkable() {
+    const { linked } = await seed();
+    const rows = await database
+      .insert(accounts)
+      .values([
+        { githubAccountId: 20, login: "hooli", installationId: 4, installerGithubId: 42 },
+        { githubAccountId: 21, login: "seen-only", installationId: 5, installerGithubId: 99 },
+        { githubAccountId: 22, login: "uninstalled", installationId: null, installerGithubId: 42 },
+      ])
+      .returning();
+    const [hooli, seenOnly, uninstalled] = rows;
+    return { linked, hooli: hooli!, seenOnly: seenOnly!, uninstalled: uninstalled! };
+  }
+
+  it("without an account, takes the only one the user may link to Console", async () => {
+    const { linked, hooli, seenOnly, uninstalled } = await seedLinkable();
+    await signInWithGitHub(42, [linked.id, hooli.id, seenOnly.id, uninstalled.id]);
+    for (const query of ["", "?account="]) {
+      const { response, to } = await start(query);
+      expect(to.origin + to.pathname).toBe("https://console.example.test/link/codereviewer");
+      expect(to.searchParams.get("account")).toBe(hooli.id);
+      expect(response.headers.get("set-cookie")).toContain(`${LINK_COOKIE}=${to.searchParams.get("nonce")};`);
+    }
+    expect((await requests()).map((r) => r.accountId)).toEqual([hooli.id, hooli.id]);
+  });
+
+  it("without an account, lists them on the dashboard when none can be linked", async () => {
+    const { linked, seenOnly, uninstalled } = await seedLinkable();
+    await signInWithGitHub(42, [linked.id, seenOnly.id, uninstalled.id]);
+    expect((await start()).to.href).toBe("http://localhost:3000/dashboard");
+    expect(await requests()).toEqual([]);
+  });
+
+  it("without an account, lets the user choose on the dashboard when several can be linked", async () => {
+    const { hooli } = await seedLinkable();
+    const [second] = await database
+      .insert(accounts)
+      .values({ githubAccountId: 42, login: "gh42", installationId: 6 })
+      .returning();
+    await signInWithGitHub(42, [hooli.id, second!.id]);
+    expect((await start()).to.href).toBe("http://localhost:3000/dashboard");
+    expect(await requests()).toEqual([]);
+  });
+
+  it("still refuses a named account the user can see but may not link", async () => {
+    const { hooli, seenOnly } = await seedLinkable();
+    await signInWithGitHub(42, [hooli.id, seenOnly.id]);
+    expect((await start("?account=seen-only")).to.pathname).toBe("/dashboard/seen-only/billing");
+    expect((await start("?account=seen-only")).to.search).toBe("?link=forbidden");
+    expect(await requests()).toEqual([]);
+  });
+
+  it("asks for a GitHub sign-in first when there is none or it is old", async () => {
+    const { hooli } = await seedLinkable();
+    const next = async (query?: string) => {
+      const { to } = await start(query);
+      expect(to.pathname).toBe("/api/auth/login");
+      return to.searchParams.get("next");
+    };
+    expect(await next()).toBe("/api/nexora/link/continue");
+
+    await signInWithGitHub(42, [hooli.id]);
+    await database
+      .update(sessions)
+      .set({ createdAt: new Date(Date.now() - 11 * 60 * 1000) })
+      .where(eq(sessions.id, hashToken(jar.get(SESSION_COOKIE)!)));
+    expect(await next()).toBe("/api/nexora/link/continue");
+    expect(await next("?account=hooli")).toBe("/api/nexora/link/continue?account=hooli");
+    expect(await requests()).toEqual([]);
   });
 });
 

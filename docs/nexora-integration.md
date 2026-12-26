@@ -37,6 +37,8 @@ workflow (`/api/health`) and the Control Center, and runs it like its other prod
   in Console. Both are bound to one browser by a single-use nonce:
   1. `/api/nexora/link/continue?account=<login>` creates the request and sends the browser to
      `<NEXORA_CONSOLE_URL>/link/codereviewer?account=<id>&login=<login>&nonce=<nonce>`.
+     The dashboard of an organisation with nothing linked leaves `account` out: the only account
+     the user could link is taken, and with none or several they choose on the dashboard.
   2. Console redirects to `/api/nexora/link/complete?grant=<base64url JSON>&ts=<t>&sig=<hex>`.
      The JSON is `{org_id, org_name, account_id, nonce, plan_id}` and the signature is
      `HMAC-SHA256(secret, "link.<t>.<JSON>")`, valid for 10 minutes.
